@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local PDF to Audiobook Converter</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #1c1c1e;
+            color: #f5f5f7;
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            background: #2c2c2e;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 700px;
+            border: 1px solid #3a3a3c;
+            margin-bottom: 20px;
+        }
+        h1 { margin-top: 0; font-size: 24px; text-align: center; color: #ffffff; }
+        h2 { font-size: 18px; color: #aeaeb2; border-bottom: 1px solid #3a3a3c; padding-bottom: 10px; margin-top: 0;}
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-weight: 600; margin-bottom: 8px; color: #aeaeb2; }
+        .input-group { display: flex; gap: 10px; }
+        input[type="text"], input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            border: 1px solid #3a3a3c;
+            background-color: #1c1c1e;
+            color: #ffffff;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        button {
+            background-color: #0a84ff;
+            color: white;
+            border: none;
+            padding: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover { background-color: #0071e3; }
+        .secondary-btn { background-color: #48484a; color: #ffffff; font-size: 14px; padding: 0 16px; white-space: nowrap; }
+        .secondary-btn:hover { background-color: #545456; }
+        button:disabled { background-color: #48484a; color: #8e8e93; cursor: not-allowed; }
+        .pipeline { display: none; margin-top: 30px; text-align: center; }
+        .progress-wrapper { background-color: #48484a; border-radius: 10px; height: 20px; width: 100%; overflow: hidden; margin-top: 10px; }
+        .progress-bar { background-color: #30d158; height: 100%; width: 0%; transition: width 0.1s linear; }
+        #status-text { font-weight: 500; color: #ffffff; margin-bottom: 5px; }
+        pre {
+            background-color: #1c1c1e;
+            padding: 15px;
+            border-radius: 6px;
+            text-align: left;
+            overflow-x: auto;
+            border: 1px solid #3a3a3c;
+            color: #30d158;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+            font-size: 12px;
+        }
+        .header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .button-group { display: flex; gap: 10px; }
+    </style>
+</head>
+<body>
+
+<div>
+    <div class="container">
+        <h2>Phase 1: Full PDF Pipeline</h2>
+        <form id="upload-form" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="pdf-file">1. Choose Scanned PDF</label>
+                <input type="file" id="pdf-file" name="pdf" accept=".pdf" required>
+            </div>
+            <div class="form-group">
+                <label for="output-dir-pdf">2. Target Output Folder</label>
+                <div class="input-group">
+                    <input type="text" id="output-dir-pdf" name="output_dir" value="/Users/kento/Desktop/Scripts/audiobook/Testing" required>
+                    <button type="button" class="secondary-btn browse-btn" data-target="output-dir-pdf">Browse...</button>
+                </div>
+            </div>
+            <button type="submit" class="start-btn">Start PDF Pipeline</button>
+        </form>
+    </div>
+
+    <div class="container">
+        <h2>Phase 2: Raw Text Cleaning</h2>
+        <form id="text-form">
+            <div class="form-group">
+                <label for="text-filepath">1. Choose Raw Text File (.txt)</label>
+                <div class="input-group">
+                    <input type="text" id="text-filepath" name="text_filepath" placeholder="Select a raw text file..." required>
+                    <button type="button" id="browse-txt-btn" class="secondary-btn file-browse-btn" data-target="text-filepath" data-hint="output-dir-text">Browse File...</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="output-dir-text">2. Target Output Folder</label>
+                <div class="input-group">
+                    <input type="text" id="output-dir-text" name="output_dir" value="/Users/kento/Desktop/Scripts/audiobook/Testing" required>
+                    <button type="button" class="secondary-btn browse-btn" data-target="output-dir-text">Browse...</button>
+                </div>
+            </div>
+            <div class="button-group">
+                <button type="button" id="start-ai-text-btn" class="start-btn" style="flex: 1;">Run AI Cleaning</button>
+                <button type="button" id="start-default-text-btn" class="secondary-btn" style="flex: 1; padding: 12px;">Run Default Cleaning</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="container">
+        <h2>Phase 3: Text to Audio Conversion (Kokoro)</h2>
+        <form id="tts-form">
+            <div class="form-group">
+                <label for="tts-filepath">1. Choose Cleaned Text File (.txt)</label>
+                <div class="input-group">
+                    <input type="text" id="tts-filepath" name="text_filepath" placeholder="Will auto-populate when Phase 1/2 finishes..." required>
+                    <button type="button" id="browse-tts-txt-btn" class="secondary-btn file-browse-btn" data-target="tts-filepath" data-hint="output-dir-tts">Browse File...</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="output-dir-tts">2. Target Output Audio Folder</label>
+                <div class="input-group">
+                    <input type="text" id="output-dir-tts" name="output_dir" value="/Users/kento/Desktop/Scripts/audiobook/Testing" required>
+                    <button type="button" class="secondary-btn browse-btn" data-target="output-dir-tts">Browse...</button>
+                </div>
+            </div>
+            <button type="button" id="start-tts-btn" class="start-btn" style="width: 100%;">Start TTS Generation</button>
+        </form>
+    </div>
+
+    <div class="container pipeline" id="pipeline-view">
+        <div id="status-text">Initializing Engine...</div>
+        <div class="progress-wrapper">
+            <div class="progress-bar" id="bar-fill"></div>
+        </div>
+        <p id="percentage-text" style="font-size: 14px; margin-top: 5px; color: #8e8e93;">0%</p>
+        
+        <div id="ai-code-view" style="display:none; margin-top:20px; text-align:left;">
+            <div class="header-flex">
+                <label style="margin-bottom: 0;">Auto-Generated Custom Cleaning Function:</label>
+                <button type="button" id="retry-ai-btn" class="secondary-btn">Retry AI Cleaning</button>
+            </div>
+            <pre><code id="code-block"></code></pre>
+        </div>
+    </div>
+</div>
+
+<script>
+    let interval;
+
+    function startPolling() {
+        if (interval) clearInterval(interval);
+        document.getElementById('pipeline-view').style.display = 'block';
+        interval = setInterval(async () => {
+            const res = await fetch('/progress');
+            const data = await res.json();
+            
+            document.getElementById('status-text').innerText = data.status;
+            document.getElementById('bar-fill').style.width = data.pct + '%';
+            document.getElementById('percentage-text').innerText = data.pct + '%';
+            
+            if (data.generated_code) {
+                document.getElementById('ai-code-view').style.display = 'block';
+                document.getElementById('code-block').innerText = data.generated_code;
+            } else {
+                document.getElementById('ai-code-view').style.display = 'none';
+            }
+            
+            if (data.status === "Done" || data.status.includes("Error")) {
+                clearInterval(interval);
+                document.querySelectorAll('.start-btn, .secondary-btn').forEach(btn => btn.disabled = false);
+                
+                if (data.final_text_path) {
+                    document.getElementById('tts-filepath').value = data.final_text_path;
+                }
+            }
+        }, 500);
+    }
+
+    function resetUI() {
+        document.getElementById('bar-fill').style.width = '0%';
+        document.getElementById('percentage-text').innerText = '0%';
+        document.getElementById('status-text').innerText = 'Initializing Engine...';
+        document.getElementById('ai-code-view').style.display = 'none';
+        document.getElementById('code-block').innerText = '';
+        document.querySelectorAll('.start-btn, .secondary-btn').forEach(btn => btn.disabled = true);
+    }
+
+    document.querySelectorAll('.browse-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            const targetId = e.target.getAttribute('data-target');
+            const targetInput = document.getElementById(targetId);
+            const res = await fetch(`/select-folder?current=${encodeURIComponent(targetInput.value)}`);
+            const data = await res.json();
+            if (data.selected_dir) targetInput.value = data.selected_dir;
+        });
+    });
+
+    document.querySelectorAll('.file-browse-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            const targetId = e.target.getAttribute('data-target');
+            const hintId = e.target.getAttribute('data-hint');
+            const hintPath = document.getElementById(hintId).value;
+            
+            const res = await fetch(`/select-file?current=${encodeURIComponent(hintPath)}`);
+            const data = await res.json();
+            if (data.selected_file) {
+                document.getElementById(targetId).value = data.selected_file;
+            }
+        });
+    });
+
+    document.getElementById('retry-ai-btn').addEventListener('click', async () => {
+        resetUI();
+        document.getElementById('status-text').innerText = 'Restarting AI Engine...';
+        await fetch('/retry-ai', { method: 'POST' });
+        startPolling();
+    });
+
+    document.getElementById('upload-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        resetUI();
+        const formData = new FormData(e.target);
+        await fetch('/process', { method: 'POST', body: formData });
+        startPolling();
+    });
+
+    document.getElementById('start-ai-text-btn').addEventListener('click', async () => {
+        const form = document.getElementById('text-form');
+        if (!form.reportValidity()) return;
+        resetUI();
+        
+        const formData = new FormData();
+        formData.append('text_filepath', document.getElementById('text-filepath').value);
+        formData.append('output_dir', document.getElementById('output-dir-text').value);
+        formData.append('mode', 'ai');
+
+        await fetch('/process-text-localpath', { method: 'POST', body: formData });
+        startPolling();
+    });
+
+    document.getElementById('start-default-text-btn').addEventListener('click', async () => {
+        const form = document.getElementById('text-form');
+        if (!form.reportValidity()) return;
+        resetUI();
+        
+        const formData = new FormData();
+        formData.append('text_filepath', document.getElementById('text-filepath').value);
+        formData.append('output_dir', document.getElementById('output-dir-text').value);
+        formData.append('mode', 'default');
+
+        await fetch('/process-text-localpath', { method: 'POST', body: formData });
+        startPolling();
+    });
+    
+    document.getElementById('start-tts-btn').addEventListener('click', async () => {
+        const form = document.getElementById('tts-form');
+        if (!form.reportValidity()) return;
+        resetUI();
+        
+        const formData = new FormData();
+        formData.append('text_filepath', document.getElementById('tts-filepath').value);
+        formData.append('output_dir', document.getElementById('output-dir-tts').value);
+
+        await fetch('/process-tts', { method: 'POST', body: formData });
+        startPolling();
+    });
+</script>
+
+</body>
+</html>
